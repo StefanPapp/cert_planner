@@ -6,9 +6,9 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Infra Modeller",
+  title: "Cert Planner",
   description:
-    "Interactive map of IT infrastructure: components, connections and ownership",
+    "Catalogue of data and AI certifications: browse by vendor or role, plan your path, find training material",
 };
 
 export default function RootLayout({

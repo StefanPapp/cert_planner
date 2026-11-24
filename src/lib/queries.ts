@@ -35,7 +35,7 @@ const SUMMARY_SELECT = `
   JOIN vendors v ON v.id = c.vendor_id
   JOIN roles r ON r.id = c.primary_role_id`;
 
-const SUMMARY_ORDER = "ORDER BY v.name, c.name, c.slug";
+const SUMMARY_ORDER = "ORDER BY LOWER(v.name), LOWER(c.name), c.slug";
 
 /** Role slugs per certification id: primary role first, then by sort order. */
 async function rolesByCertification(db: SqlClient): Promise<Map<number, string[]>> {
@@ -71,7 +71,7 @@ function toSummary(row: SummaryRow, roles: Map<number, string[]>): CertSummary {
 
 export async function getCatalogue(db: SqlClient): Promise<Catalogue> {
   const [vendors, roles, rows, roleMap, links] = await Promise.all([
-    db.query<Vendor>("SELECT slug, name, color, url FROM vendors ORDER BY name, slug"),
+    db.query<Vendor>("SELECT slug, name, color, url FROM vendors ORDER BY LOWER(name), slug"),
     db.query<Role>(
       `SELECT slug, name, color, sort_order AS "sortOrder"
        FROM roles ORDER BY sort_order, name`

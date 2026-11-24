@@ -4,40 +4,36 @@ import { useState } from "react";
 
 const FAQ_ITEMS = [
   {
-    q: "What is Infra Modeller?",
-    a: "An interactive map of your IT infrastructure: services, frontends, databases, queues, caches, gateways, external SaaS and platforms are nodes, and the dependencies between them are directed, labelled connections.",
+    q: "What is Cert Planner?",
+    a: "A catalogue of data and AI certifications from the major vendors. Browse them on the map, group them by vendor or by job role, put together your own plan and find training material for each one.",
   },
   {
-    q: "How do I read the graph?",
-    a: "Colour shows the component type (see the legend). An arrow points from the component that calls or depends on something to the thing it depends on. A thick border marks high criticality; a dashed border marks deprecated components. Hover or click a node to highlight its neighbours and show connection labels.",
+    q: "How do I read the map?",
+    a: "Each circle is a certification; bigger circles are higher levels. Clusters follow the \"Group by\" switch. The circle colour shows the other dimension: the role when grouped by vendor, the vendor when grouped by role. A dashed border marks a certification that is being retired, a dotted one a beta exam.",
   },
   {
-    q: "How do I navigate?",
-    a: "Scroll to zoom, drag the background to pan, drag a node to move it. Click a node to open its details; click the background to close them.",
+    q: "What do the arrows mean?",
+    a: "A solid arrow means the vendor requires the first certification before the second. A dashed arrow is a recommended path: either the vendor recommends it, or it is the next lower level of the same track. Recommended paths are a judgment, not a rule.",
   },
   {
-    q: "How do I add components and connections?",
-    a: "Open the chat (blue button, bottom-right) and describe them, e.g. \"Add a Go service called Billing API that reads/writes Orders DB over SQL and calls Stripe.\" You can also open a component and use \"+ Add connection\" in the detail panel, or remove a connection with the x next to it.",
+    q: "Which certifications are included?",
+    a: "Proctored certifications about data engineering, analytics, data science, machine learning, generative AI, data architecture and running data platforms. Badges, micro-credentials and general cloud, security or networking certifications are left out, and so are retired exams.",
   },
   {
-    q: "How does reading a repository work?",
-    a: "Click \"Import repository\" (or paste a GitHub URL into the chat). The app fetches infrastructure-relevant files via the GitHub API - docker-compose, Terraform, Kubernetes manifests, Dockerfiles, package manifests, CI config - and the configured LLM (Gemini or Claude) extracts components and connections from them. Components that already exist by name are reused, so several repositories merge into one map.",
+    q: "How current is the data?",
+    a: "Every entry was checked against the vendor's own site; the date is shown at the bottom of the detail panel. Vendors change prices and retire exams often, so follow the link to the official page before you book.",
   },
   {
-    q: "Which files are read from a repository?",
-    a: "At most 25 files, chosen by name. Files that typically hold credentials (.env, *.tfvars, Terraform state, keys, anything named secret/credential) are never downloaded. Private repositories need a GITHUB_TOKEN on the server.",
+    q: "How does the plan work?",
+    a: "Select a certification and choose \"Add to plan\". Set a status and a target date for each item. The plan warns you when a required prerequisite is missing or scheduled too late, and adds up the remaining exam fees.",
+  },
+  {
+    q: "Where is my plan stored?",
+    a: "Only in this browser. There are no accounts. Use Export and Import in the plan panel to move it to another browser or device.",
   },
   {
     q: "What can I ask the assistant?",
-    a: "Questions about the model (\"What breaks if Orders DB goes down?\", \"Which components does the Platform team own?\"), changes (add, update, rename, delete, connect, disconnect, owners), repository imports, and web lookups about technologies.",
-  },
-  {
-    q: "How does undo work?",
-    a: "After any change, type \"undo\" in the chat to reverse it. Only the most recent change can be undone - a repository import counts as one change.",
-  },
-  {
-    q: "Where is the data stored?",
-    a: "In the Postgres database configured via DATABASE_URL. An empty database is seeded with a fictional e-commerce platform as demo data.",
+    a: "Which certifications fit a role or a vendor, how they compare, what to take first, and where to find training material. It reads the catalogue but cannot change it or your plan.",
   },
 ];
 
