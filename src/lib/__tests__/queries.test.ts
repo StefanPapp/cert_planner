@@ -6,7 +6,7 @@ import {
   getCertificationBySlug,
   searchCertifications,
 } from "../queries";
-import { fixture } from "../seed/__tests__/fixture";
+import { cert, fixture } from "../seed/__tests__/fixture";
 
 describe("queries", () => {
   let db: SqlClient;
@@ -104,5 +104,32 @@ describe("queries", () => {
     expect(await slugs({ vendor: "acme", level: "Associate" })).toEqual(["b"]);
     // LIKE wildcards in user text are literal.
     expect(await slugs({ text: "%" })).toEqual([]);
+  });
+
+  describe("retired certifications", () => {
+    let withRetired: SqlClient;
+    beforeAll(async () => {
+      const seed = fixture();
+      seed.certifications.push(
+        cert("gone", { status: "Retiring", retirementDate: "2020-01-01" }),
+        cert("going", { status: "Retiring", retirementDate: "2999-01-01" }),
+        cert("after-gone", { prerequisites: [{ requires: "gone", kind: "recommended" }] })
+      );
+      withRetired = await createTestDb(seed);
+    });
+
+    it("are hidden once the retirement date has passed", async () => {
+      const c = await getCatalogue(withRetired);
+      const slugs = c.certifications.map((x) => x.slug);
+      expect(slugs).toContain("going");
+      expect(slugs).not.toContain("gone");
+      expect(c.links.some((l) => l.from === "gone" || l.to === "gone")).toBe(false);
+      expect(await getCertificationBySlug(withRetired, "gone")).toBeNull();
+      expect(
+        (await searchCertifications(withRetired, {})).map((x) => x.slug)
+      ).not.toContain("gone");
+      const after = await getCertificationBySlug(withRetired, "after-gone");
+      expect(after?.prerequisites).toEqual([]);
+    });
   });
 });

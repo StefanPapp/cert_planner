@@ -63,9 +63,17 @@ file per vendor, plus roles in `src/lib/seed/roles.ts` and vendors in
 creates its tables and makes them match the seed in one transaction: rows are
 upserted by slug and rows the seed no longer contains are deleted.
 
-To add, change or retire a certification, edit the vendor file, run
-`bun run test` (the seed is validated: unique slugs, references, no
-prerequisite cycles, https links) and deploy.
+To add, change or retire a certification, edit the vendor file and run
+`bun run test`. The seed is validated (unique slugs, references, no
+prerequisite cycles, https links) and one test fails until you increase
+`SEED_VERSION` and update `SEED_HASH` in `src/lib/seed/index.ts`; the failure
+message prints the new hash. Then deploy.
+
+A deployment loads its seed only when its `SEED_VERSION` is higher than the
+one stored in the database (table `seed_meta`). An older deployment that is
+still running, a rollback or a preview that shares the database therefore
+never overwrites a newer catalogue. To go back to an older catalogue, revert
+the vendor files and bump the version again.
 
 What is in the catalogue:
 
@@ -86,8 +94,10 @@ Prerequisites:
 - `altGroup` - required prerequisites with the same number are alternatives;
   any one of them is enough.
 
-Vendors change prices and retire exams often. Re-check the vendor files
-regularly; entries with status `Retiring` need removal after their date.
+Vendors change prices and retire exams often, so re-check the vendor files
+regularly. A certification with status `Retiring` disappears from the app on
+the day after its `retirementDate` without a deploy; remove it from the
+vendor file when convenient.
 
 ## Access
 

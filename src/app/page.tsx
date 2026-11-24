@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CertMap } from "@/components/cert-map";
 import { ChatPopover } from "@/components/chat-popover";
-import { DetailPanel } from "@/components/detail-panel";
+import { DetailPanel, DetailPlaceholder } from "@/components/detail-panel";
 import { FaqModal } from "@/components/faq-modal";
 import { FilterSidebar } from "@/components/filter-sidebar";
 import { PlanPanel } from "@/components/plan-panel";
@@ -17,6 +17,9 @@ export default function Home() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [view, setView] = useState<View>(DEFAULT_VIEW);
   const [detail, setDetail] = useState<CertDetail | null>(null);
+  /** Slug whose detail request failed, and a counter that triggers a retry. */
+  const [detailFailed, setDetailFailed] = useState<string | null>(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
   const plan = usePlan();
 
@@ -48,12 +51,14 @@ export default function Home() {
     if (selected === null) return;
     let cancelled = false;
     fetchCertification(selected).then((data) => {
-      if (!cancelled) setDetail(data);
+      if (cancelled) return;
+      setDetail(data);
+      setDetailFailed(data === null ? selected : null);
     });
     return () => {
       cancelled = true;
     };
-  }, [selected]);
+  }, [selected, detailAttempt]);
 
   const select = useCallback(
     (slug: string | null) => setView((v) => ({ ...v, selected: slug })),
@@ -62,6 +67,10 @@ export default function Home() {
   const closeDetail = useCallback(() => select(null), [select]);
 
   const visibleDetail = selected !== null && detail?.slug === selected ? detail : null;
+  const selectedSummary =
+    selected !== null
+      ? catalogue?.certifications.find((c) => c.slug === selected)
+      : undefined;
   const planCount = plan.plan.items.length;
 
   return (
@@ -112,6 +121,17 @@ export default function Home() {
           plan={plan}
           onClose={closeDetail}
           onSelect={select}
+        />
+      )}
+      {selectedSummary && !visibleDetail && (
+        <DetailPlaceholder
+          name={selectedSummary.name}
+          failed={detailFailed === selected}
+          onRetry={() => {
+            setDetailFailed(null);
+            setDetailAttempt((n) => n + 1);
+          }}
+          onClose={closeDetail}
         />
       )}
       {catalogue && selected === null && planOpen && (

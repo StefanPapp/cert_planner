@@ -352,3 +352,53 @@ export function DetailPanel({
     </div>
   );
 }
+
+interface DetailPlaceholderProps {
+  /** Name from the catalogue, shown while the detail is on its way. */
+  name: string;
+  failed: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+}
+
+/** Stands in for the detail panel while its data loads, or when that failed. */
+export function DetailPlaceholder({
+  name,
+  failed,
+  onRetry,
+  onClose,
+}: DetailPlaceholderProps) {
+  return (
+    <div className="w-[400px] shrink-0 bg-[#161822] border-l border-[#252838] flex flex-col">
+      <div className="p-5 border-b border-[#252838] relative">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close details"
+          className="absolute top-4 right-4 text-[#666] hover:text-white text-xl leading-none"
+        >
+          ×
+        </button>
+        <h2 className="text-lg font-semibold text-white pr-8 break-words">{name}</h2>
+      </div>
+      <div className="p-5">
+        {failed ? (
+          <div role="alert" className="space-y-3">
+            <p className="text-sm text-[#ef4444]">
+              The details could not be loaded.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="px-3 py-1.5 rounded-lg border border-[#252838] text-xs text-[#ccc] hover:border-[#3b82f6] hover:text-white"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-[#888]">Loading…</p>
+        )}
+      </div>
+    </div>
+  );
+}

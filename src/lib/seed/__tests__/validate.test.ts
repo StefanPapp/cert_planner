@@ -94,6 +94,17 @@ describe("validateSeed", () => {
     ["bad lastVerified", withCerts(cert("a", { lastVerified: "yesterday" })), /a.*lastVerified/i],
     ["no resources", withCerts(cert("a", { resources: [] })), /a.*resource/i],
     [
+      "a date that does not exist",
+      withCerts(cert("a", { lastVerified: "2026-02-31" })),
+      /a.*lastVerified/i,
+    ],
+    ["a price beyond NUMERIC(8,2)", withCerts(cert("a", { priceUsd: "1000000.00" })), /a.*price/i],
+    [
+      "a retirement date without Retiring status",
+      withCerts(cert("a", { retirementDate: "2027-01-01" })),
+      /a.*retirement/i,
+    ],
+    [
       "duplicate resource url",
       withCerts(
         cert("a", {

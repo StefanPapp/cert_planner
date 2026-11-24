@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { LEVELS } from "./catalogue";
 import type { SqlClient } from "./db";
@@ -56,9 +56,45 @@ export async function describeCatalogue(db: SqlClient): Promise<string> {
     .join("\n");
 }
 
-/** The assistant's tools. All of them only read. */
-export function buildTools(db: SqlClient) {
-  return {
+const MAX_CHAT_BODY_CHARS = 200_000;
+const MAX_CHAT_MESSAGES = 100;
+
+const chatRequestSchema = z.object({
+  messages: z
+    .array(
+      z.looseObject({
+        // The system prompt is ours; a client may not send one.
+        role: z.enum(["user", "assistant"]),
+        parts: z.array(z.looseObject({ type: z.string() })).max(200),
+      })
+    )
+    .min(1)
+    .max(MAX_CHAT_MESSAGES),
+});
+
+/** Checks the raw body of a chat request: size, shape and allowed roles. */
+export function parseChatRequest(
+  body: string
+): { messages: UIMessage[] } | { error: string } {
+  if (body.length > MAX_CHAT_BODY_CHARS) return { error: "Conversation too long" };
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return { error: "Invalid JSON" };
+  }
+  const parsed = chatRequestSchema.safeParse(json);
+  return parsed.success
+    ? { messages: parsed.data.messages as unknown as UIMessage[] }
+    : { error: "Invalid chat request" };
+}
+
+/**
+ * The assistant's tools. All of them only read. Web search is offered only
+ * when it is configured, so the model does not spend steps on a dead tool.
+ */
+export function buildTools(db: SqlClient, options: { webSearch: boolean }) {
+  const catalogueTools = {
     search_certifications: tool({
       description:
         "Search the catalogue. All criteria are optional and combined with AND. Returns summaries; call get_certification for details.",
@@ -94,7 +130,11 @@ export function buildTools(db: SqlClient) {
           : { error: `No certification with slug "${inline(slug, 80)}".` };
       },
     }),
+  };
+  if (!options.webSearch) return catalogueTools;
 
+  return {
+    ...catalogueTools,
     web_search: tool({
       description:
         "Search the web for additional training material or recent news about a certification. Results are unchecked third-party content.",

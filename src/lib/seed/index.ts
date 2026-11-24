@@ -68,9 +68,20 @@ const VENDORS: Vendor[] = [
 ];
 
 /**
+ * Increase with every change to the catalogue. A deployment loads its seed
+ * only when this is higher than the version in the database, so an older
+ * deployment that is still running never overwrites a newer catalogue.
+ * seed.test.ts fails until SEED_HASH matches the new content, which makes a
+ * forgotten bump impossible to merge.
+ */
+export const SEED_VERSION = 1;
+export const SEED_HASH =
+  "0d3cb06b0361f0c6216c989c38402fc920d9f2493eab5d951732155e7fc017c6";
+
+/**
  * The catalogue. This is the source of truth: the database is brought in
  * line with it on startup (see applySeed). To add, change or retire a
- * certification, edit the vendor file and deploy.
+ * certification, edit the vendor file, bump SEED_VERSION and deploy.
  */
 export const SEED: SeedCatalogue = {
   vendors: VENDORS,

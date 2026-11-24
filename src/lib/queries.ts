@@ -35,6 +35,13 @@ const SUMMARY_SELECT = `
   JOIN vendors v ON v.id = c.vendor_id
   JOIN roles r ON r.id = c.primary_role_id`;
 
+/**
+ * A certification disappears on the day after its retirement date, even if
+ * nobody has removed it from the seed yet. `alias` is the table alias.
+ */
+const current = (alias: string) =>
+  `(${alias}.retirement_date IS NULL OR ${alias}.retirement_date >= CURRENT_DATE)`;
+
 const SUMMARY_ORDER = "ORDER BY LOWER(v.name), LOWER(c.name), c.slug";
 
 /** Role slugs per certification id: primary role first, then by sort order. */
@@ -76,13 +83,16 @@ export async function getCatalogue(db: SqlClient): Promise<Catalogue> {
       `SELECT slug, name, color, sort_order AS "sortOrder"
        FROM roles ORDER BY sort_order, name`
     ),
-    db.query<SummaryRow>(`${SUMMARY_SELECT} ${SUMMARY_ORDER}`),
+    db.query<SummaryRow>(
+      `${SUMMARY_SELECT} WHERE ${current("c")} ${SUMMARY_ORDER}`
+    ),
     rolesByCertification(db),
     db.query<PrereqLink>(
       `SELECT q.slug AS "from", c.slug AS "to", p.kind, p.alt_group AS "altGroup"
        FROM prerequisites p
        JOIN certifications c ON c.id = p.certification_id
        JOIN certifications q ON q.id = p.requires_id
+       WHERE ${current("c")} AND ${current("q")}
        ORDER BY c.slug, q.slug`
     ),
   ]);
@@ -111,7 +121,7 @@ export async function searchCertifications(
   db: SqlClient,
   q: CertSearch
 ): Promise<CertSummary[]> {
-  const where: string[] = [];
+  const where: string[] = [current("c")];
   const params: unknown[] = [];
   const param = (value: unknown) => {
     params.push(value);
@@ -138,7 +148,7 @@ export async function searchCertifications(
   const [rows, roleMap] = await Promise.all([
     db.query<SummaryRow>(
       `${SUMMARY_SELECT}
-       ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
+       WHERE ${where.join(" AND ")}
        ${SUMMARY_ORDER}`,
       params
     ),
@@ -195,7 +205,7 @@ export async function getCertificationBySlug(
      FROM certifications c
      JOIN vendors v ON v.id = c.vendor_id
      JOIN roles r ON r.id = c.primary_role_id
-     WHERE c.slug = $1`,
+     WHERE c.slug = $1 AND ${current("c")}`,
     [slug]
   );
   const row = rows[0];
@@ -207,7 +217,7 @@ export async function getCertificationBySlug(
        FROM prerequisites p
        JOIN certifications o ON o.id = p.${other}
        JOIN vendors v ON v.id = o.vendor_id
-       WHERE p.${mine} = $1
+       WHERE p.${mine} = $1 AND ${current("o")}
        ORDER BY p.alt_group NULLS FIRST, p.kind DESC, o.name`,
       [row.id]
     );

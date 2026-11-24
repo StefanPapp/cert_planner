@@ -126,3 +126,26 @@ export function chainOf(slug: string, links: PrereqLink[]): Set<string> {
     ...walk((l) => [l.from, l.to]),
   ]);
 }
+
+/** Whether any filter narrows the catalogue. */
+export function hasFilters(f: Filters): boolean {
+  return f.vendors.length + f.roles.length + f.levels.length > 0 || f.q.trim() !== "";
+}
+
+const DIMMED = 0.12;
+const SECONDARY = 0.5;
+
+/**
+ * Opacity of a node. `inChain` is null when nothing is hovered or selected.
+ * A focused chain is on top, but filter matches stay readable next to it, so
+ * changing a filter is visible while a certification is selected.
+ */
+export function nodeOpacity(state: {
+  inChain: boolean | null;
+  matches: boolean;
+  filtered: boolean;
+}): number {
+  if (state.inChain === null) return state.matches ? 1 : DIMMED;
+  if (state.inChain) return 1;
+  return state.filtered && state.matches ? SECONDARY : DIMMED;
+}

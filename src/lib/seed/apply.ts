@@ -5,13 +5,28 @@ import { validateSeed } from "./validate";
 /** Arbitrary constant: serialises concurrent seed runs (e.g. two cold starts). */
 const SEED_LOCK_KEY = 727274;
 
+export interface ApplySeedOptions {
+  /**
+   * Version of this seed. With a version, the seed is applied only when the
+   * database holds an older one (or none), and the version is recorded.
+   * Without one it is always applied.
+   */
+  version?: number;
+}
+
 /**
  * Makes the database match the seed: upserts vendors, roles and
  * certifications by slug (ids are kept), deletes what the seed no longer
  * contains, and replaces roles, prerequisites and training resources.
  * Runs in one transaction; an invalid seed changes nothing.
+ *
+ * @returns false when the database already holds this or a newer version.
  */
-export async function applySeed(db: SqlClient, seed: SeedCatalogue): Promise<void> {
+export async function applySeed(
+  db: SqlClient,
+  seed: SeedCatalogue,
+  options: ApplySeedOptions = {}
+): Promise<boolean> {
   const problems = validateSeed(seed);
   if (problems.length > 0) {
     throw new Error(`Invalid seed:\n- ${problems.join("\n- ")}`);
@@ -20,8 +35,17 @@ export async function applySeed(db: SqlClient, seed: SeedCatalogue): Promise<voi
   const certs = seed.certifications;
   const json = (value: unknown) => JSON.stringify(value);
 
-  await db.transaction(async (tx) => {
+  const { version } = options;
+
+  return db.transaction(async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock($1)", [SEED_LOCK_KEY]);
+
+    if (version !== undefined) {
+      const [meta] = await tx.query<{ version: number }>(
+        "SELECT version FROM seed_meta WHERE id = 1"
+      );
+      if (meta && meta.version >= version) return false;
+    }
 
     await tx.query(
       `INSERT INTO vendors (slug, name, color, url)
@@ -140,5 +164,14 @@ export async function applySeed(db: SqlClient, seed: SeedCatalogue): Promise<voi
         ),
       ]
     );
+
+    if (version !== undefined) {
+      await tx.query(
+        `INSERT INTO seed_meta (id, version) VALUES (1, $1)
+         ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, applied_at = now()`,
+        [version]
+      );
+    }
+    return true;
   });
 }

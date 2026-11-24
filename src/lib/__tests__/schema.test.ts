@@ -29,7 +29,7 @@ describe("schema", () => {
     db = await createTestDb();
   });
 
-  it("creates the six catalogue tables", async () => {
+  it("creates the catalogue tables", async () => {
     const rows = await db.query<{ table_name: string }>(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"
     );
@@ -38,6 +38,7 @@ describe("schema", () => {
       "certifications",
       "prerequisites",
       "roles",
+      "seed_meta",
       "training_resources",
       "vendors",
     ]);

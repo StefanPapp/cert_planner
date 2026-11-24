@@ -7,7 +7,8 @@ import {
 import type { SeedCatalogue, SeedCertification } from "./types";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const PRICE = /^\d+\.\d{2}$/;
+/** Fits NUMERIC(8,2). */
+const PRICE = /^\d{1,6}\.\d{2}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isHttps(url: string): boolean {
@@ -18,8 +19,11 @@ function isHttps(url: string): boolean {
   }
 }
 
+/** A real calendar date: "2026-02-31" parses in JS but Postgres rejects it. */
 function isDate(value: string): boolean {
-  return ISO_DATE.test(value) && !Number.isNaN(Date.parse(value));
+  if (!ISO_DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 function duplicates(values: string[]): string[] {
@@ -120,6 +124,9 @@ export function validateSeed(seed: SeedCatalogue): string[] {
     }
     if (c.retirementDate !== undefined && !isDate(c.retirementDate)) {
       report("retirementDate must be a YYYY-MM-DD date");
+    }
+    if (c.retirementDate !== undefined && c.status !== "Retiring") {
+      report('a retirementDate needs status "Retiring"');
     }
 
     const prerequisites = c.prerequisites ?? [];

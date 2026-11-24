@@ -8,7 +8,9 @@ import {
   chainOf,
   colorKey,
   groupKey,
+  hasFilters,
   matchesFilters,
+  nodeOpacity,
   nodeRadius,
   type Filters,
   type GroupBy,
@@ -314,12 +316,17 @@ export function CertMap({
       const status = new Map<string, PlanStatus>(
         current.plan.items.map((i) => [i.slug, i.status])
       );
-      const nodeActive = (d: SimNode) =>
-        chain ? chain.has(d.cert.slug) : matchesFilters(d.cert, current.filters);
+      const filtered = hasFilters(current.filters);
+      const opacity = (d: SimNode) =>
+        nodeOpacity({
+          inChain: chain ? chain.has(d.cert.slug) : null,
+          matches: matchesFilters(d.cert, current.filters),
+          filtered,
+        });
       const linkActive = (d: SimLink) =>
         chain !== null && chain.has(d.source.cert.slug) && chain.has(d.target.cert.slug);
 
-      nodeSel.attr("opacity", (d) => (nodeActive(d) ? 1 : DIM_OPACITY));
+      nodeSel.attr("opacity", opacity);
       nodeSel
         .select<SVGCircleElement>(".body")
         .attr("stroke", (d) => nodeColor(d, current.groupBy))
@@ -348,7 +355,7 @@ export function CertMap({
       linkSel
         .attr("opacity", (d) => {
           if (chain) return linkActive(d) ? 1 : DIM_OPACITY;
-          return nodeActive(d.source) && nodeActive(d.target) ? 0.75 : DIM_OPACITY;
+          return opacity(d.source) === 1 && opacity(d.target) === 1 ? 0.75 : DIM_OPACITY;
         })
         .attr("stroke", (d) => (linkActive(d) ? LINK_ACTIVE : LINK_COLOR))
         .attr("stroke-width", (d) => (linkActive(d) ? 1.8 : 1.2))

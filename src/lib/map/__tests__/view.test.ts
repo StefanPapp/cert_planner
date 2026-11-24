@@ -5,6 +5,7 @@ import {
   colorKey,
   groupKey,
   matchesFilters,
+  nodeOpacity,
   nodeRadius,
   parseView,
   serializeView,
@@ -138,5 +139,22 @@ describe("chainOf", () => {
 
   it("terminates on a cycle", () => {
     expect(chainOf("a", [link("a", "b"), link("b", "a")])).toEqual(new Set(["a", "b"]));
+  });
+});
+
+describe("nodeOpacity", () => {
+  it("follows the filters when nothing is focused", () => {
+    expect(nodeOpacity({ inChain: null, matches: true, filtered: true })).toBe(1);
+    expect(nodeOpacity({ inChain: null, matches: false, filtered: true })).toBe(0.12);
+  });
+
+  it("puts the focused chain on top and keeps filter matches visible", () => {
+    expect(nodeOpacity({ inChain: true, matches: false, filtered: true })).toBe(1);
+    expect(nodeOpacity({ inChain: false, matches: true, filtered: true })).toBe(0.5);
+    expect(nodeOpacity({ inChain: false, matches: false, filtered: true })).toBe(0.12);
+  });
+
+  it("dims everything outside the chain when no filter is set", () => {
+    expect(nodeOpacity({ inChain: false, matches: true, filtered: false })).toBe(0.12);
   });
 });

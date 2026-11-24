@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
-import { SEED } from "..";
+import { SEED, SEED_HASH, SEED_VERSION } from "..";
+import { createTestDb } from "../../db-test";
+import { getCatalogue } from "../../queries";
 import { validateSeed } from "../validate";
 
 describe("the catalogue seed", () => {
@@ -46,5 +49,24 @@ describe("the catalogue seed", () => {
       .filter((c) => hosts[c.vendor] && !hosts[c.vendor].test(new URL(c.examUrl).hostname))
       .map((c) => `${c.slug}: ${c.examUrl}`);
     expect(foreign).toEqual([]);
+  });
+
+  it("loads into the database", async () => {
+    const db = await createTestDb(SEED);
+    const catalogue = await getCatalogue(db);
+    const retired = SEED.certifications.filter(
+      (c) => c.retirementDate && c.retirementDate < new Date().toISOString().slice(0, 10)
+    ).length;
+    expect(catalogue.certifications).toHaveLength(SEED.certifications.length - retired);
+    expect(catalogue.vendors).toHaveLength(SEED.vendors.length);
+  });
+
+  it("has a version bump for every content change", () => {
+    const hash = createHash("sha256").update(JSON.stringify(SEED)).digest("hex");
+    expect(
+      hash,
+      `The seed changed. In src/lib/seed/index.ts increase SEED_VERSION (now ${SEED_VERSION}) ` +
+        `and set SEED_HASH to "${hash}". Deployments only load a seed with a higher version.`
+    ).toBe(SEED_HASH);
   });
 });

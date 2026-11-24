@@ -1,6 +1,6 @@
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import ws from "ws";
-import { SEED } from "./seed";
+import { SEED, SEED_VERSION } from "./seed";
 import { applySeed } from "./seed/apply";
 
 neonConfig.webSocketConstructor = ws;
@@ -74,6 +74,12 @@ const SCHEMA_STATEMENTS = [
     is_official BOOLEAN NOT NULL DEFAULT false,
     is_free BOOLEAN NOT NULL DEFAULT false,
     UNIQUE (certification_id, url)
+  )`,
+  // Single row: which version of the seed the catalogue tables hold.
+  `CREATE TABLE IF NOT EXISTS seed_meta (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL,
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
 ];
 
@@ -156,10 +162,13 @@ export async function getDb(): Promise<SqlClient> {
 
   const client = poolClient(getPool());
   if (!_initPromise) {
-    // Once per server instance: create the tables and bring the catalogue in
-    // line with the seed in the repository.
+    // Once per server instance: create the tables and load the seed if it is
+    // newer than what the database holds. An older deployment that is still
+    // running (or a rollback) never overwrites a newer catalogue.
     _initPromise = initSchema(client)
-      .then(() => applySeed(client, SEED))
+      .then(async () => {
+        await applySeed(client, SEED, { version: SEED_VERSION });
+      })
       .catch((err) => {
         _initPromise = null;
         throw err;

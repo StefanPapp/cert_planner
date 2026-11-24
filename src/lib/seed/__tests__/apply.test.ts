@@ -92,4 +92,34 @@ describe("applySeed", () => {
     await expect(applySeed(db, bad)).rejects.toThrow(/invalid seed/i);
     expect(await counts(db)).toEqual(before);
   });
+
+  describe("with a seed version", () => {
+    const name = (db: SqlClient) =>
+      db
+        .query<{ name: string }>("SELECT name FROM certifications WHERE slug = 'a'")
+        .then((rows) => rows[0]?.name);
+    const renamed = (to: string) => {
+      const seed = fixture();
+      seed.certifications[0].name = to;
+      return seed;
+    };
+
+    it("applies a first and a newer version", async () => {
+      expect(await applySeed(db, fixture(), { version: 1 })).toBe(true);
+      expect(await applySeed(db, renamed("Two"), { version: 2 })).toBe(true);
+      expect(await name(db)).toBe("Two");
+    });
+
+    it("skips the same version", async () => {
+      await applySeed(db, fixture(), { version: 3 });
+      expect(await applySeed(db, renamed("Changed"), { version: 3 })).toBe(false);
+      expect(await name(db)).toBe("Cert A");
+    });
+
+    it("never lets an older deployment overwrite a newer catalogue", async () => {
+      await applySeed(db, renamed("New"), { version: 5 });
+      expect(await applySeed(db, renamed("Old"), { version: 4 })).toBe(false);
+      expect(await name(db)).toBe("New");
+    });
+  });
 });
