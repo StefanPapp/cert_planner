@@ -1,7 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
 import { initSchema, type SqlClient } from "./db";
+import { applySeed } from "./seed/apply";
+import type { SeedCatalogue } from "./seed/types";
 
-export async function createTestDb(): Promise<SqlClient> {
+/** An in-memory Postgres with the schema, and the given seed if any. */
+export async function createTestDb(seed?: SeedCatalogue): Promise<SqlClient> {
   const pg = new PGlite();
   const client: SqlClient = {
     async query<T>(text: string, params: unknown[] = []) {
@@ -25,5 +28,6 @@ export async function createTestDb(): Promise<SqlClient> {
     },
   };
   await initSchema(client);
+  if (seed) await applySeed(client, seed);
   return client;
 }
