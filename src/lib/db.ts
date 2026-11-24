@@ -12,47 +12,66 @@ export interface SqlClient {
 }
 
 const SCHEMA_STATEMENTS = [
-  `CREATE TABLE IF NOT EXISTS components (
+  `CREATE TABLE IF NOT EXISTS vendors (
     id SERIAL PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
-    type TEXT NOT NULL,
-    description TEXT,
-    technology TEXT,
-    criticality TEXT,
-    status TEXT,
-    environment TEXT,
-    tags TEXT,
-    url TEXT,
-    repo_url TEXT,
-    notes TEXT,
-    source TEXT NOT NULL DEFAULT 'manual',
-    last_verified TIMESTAMPTZ NOT NULL DEFAULT now()
-  )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS components_name_lower_idx
-     ON components (LOWER(name))`,
-  `CREATE TABLE IF NOT EXISTS connections (
-    id SERIAL PRIMARY KEY,
-    source_id INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
-    target_id INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL DEFAULT 'depends on',
-    protocol TEXT,
-    description TEXT,
-    CHECK (source_id <> target_id),
-    UNIQUE (source_id, target_id, kind)
-  )`,
-  `CREATE INDEX IF NOT EXISTS connections_target_idx ON connections (target_id)`,
-  `CREATE TABLE IF NOT EXISTS component_owners (
-    id SERIAL PRIMARY KEY,
-    component_id INTEGER NOT NULL REFERENCES components(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
-    role TEXT,
-    team TEXT,
-    UNIQUE (component_id, name)
+    color TEXT NOT NULL,
+    url TEXT NOT NULL
   )`,
-  `CREATE TABLE IF NOT EXISTS undo_log (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    action_type TEXT NOT NULL,
-    payload TEXT NOT NULL
+  `CREATE TABLE IF NOT EXISTS roles (
+    id SERIAL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL,
+    sort_order INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS certifications (
+    id SERIAL PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    vendor_id INTEGER NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+    primary_role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    code TEXT,
+    level TEXT NOT NULL
+      CHECK (level IN ('Foundational', 'Associate', 'Professional', 'Specialty')),
+    description TEXT NOT NULL,
+    exam_url TEXT NOT NULL,
+    price_usd NUMERIC(8, 2),
+    duration_minutes INTEGER,
+    validity_months INTEGER,
+    status TEXT NOT NULL DEFAULT 'Active'
+      CHECK (status IN ('Active', 'Beta', 'Retiring')),
+    retirement_date DATE,
+    last_verified TIMESTAMPTZ NOT NULL,
+    notes TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS certifications_vendor_idx ON certifications (vendor_id)`,
+  `CREATE TABLE IF NOT EXISTS certification_roles (
+    certification_id INTEGER NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    PRIMARY KEY (certification_id, role_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS prerequisites (
+    certification_id INTEGER NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+    requires_id INTEGER NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('required', 'recommended')),
+    alt_group INTEGER,
+    PRIMARY KEY (certification_id, requires_id),
+    CHECK (certification_id <> requires_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS prerequisites_requires_idx ON prerequisites (requires_id)`,
+  `CREATE TABLE IF NOT EXISTS training_resources (
+    id SERIAL PRIMARY KEY,
+    certification_id INTEGER NOT NULL REFERENCES certifications(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    kind TEXT NOT NULL
+      CHECK (kind IN ('exam guide', 'learning path', 'course', 'practice exam', 'docs', 'book')),
+    provider TEXT,
+    is_official BOOLEAN NOT NULL DEFAULT false,
+    is_free BOOLEAN NOT NULL DEFAULT false,
+    UNIQUE (certification_id, url)
   )`,
 ];
 
@@ -106,7 +125,7 @@ function poolClient(pool: Pool): SqlClient {
   };
 }
 
-type DevGlobal = typeof globalThis & { __infraDevDb?: Promise<SqlClient> };
+type DevGlobal = typeof globalThis & { __certDevDb?: Promise<SqlClient> };
 
 /**
  * Local development without DATABASE_URL: an in-memory Postgres (PGlite).
@@ -114,18 +133,18 @@ type DevGlobal = typeof globalThis & { __infraDevDb?: Promise<SqlClient> };
  */
 function getDevDb(): Promise<SqlClient> {
   const g = globalThis as DevGlobal;
-  if (!g.__infraDevDb) {
+  if (!g.__certDevDb) {
     console.warn(
       "DATABASE_URL is not set: using an in-memory database. Data is lost when the server restarts."
     );
-    g.__infraDevDb = import("./db-test")
+    g.__certDevDb = import("./db-test")
       .then((m) => m.createTestDb())
       .catch((err) => {
-        g.__infraDevDb = undefined;
+        g.__certDevDb = undefined;
         throw err;
       });
   }
-  return g.__infraDevDb;
+  return g.__certDevDb;
 }
 
 export async function getDb(): Promise<SqlClient> {
