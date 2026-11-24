@@ -58,7 +58,7 @@ describe("isCrossSiteWrite", () => {
   ) =>
     isCrossSiteWrite({
       method,
-      host: headers.host ?? "infra.example.com",
+      host: headers.host ?? "certs.example.com",
       origin: headers.origin ?? null,
       secFetchSite: headers.secFetchSite ?? null,
     });
@@ -73,7 +73,7 @@ describe("isCrossSiteWrite", () => {
 
   it("allows same-origin writes", () => {
     expect(req("POST", { secFetchSite: "same-origin" })).toBe(false);
-    expect(req("POST", { origin: "https://infra.example.com" })).toBe(false);
+    expect(req("POST", { origin: "https://certs.example.com" })).toBe(false);
     expect(
       req("DELETE", { origin: "http://localhost:3000", host: "localhost:3000" })
     ).toBe(false);
@@ -83,7 +83,7 @@ describe("isCrossSiteWrite", () => {
     expect(req("POST", { secFetchSite: "cross-site" })).toBe(true);
     expect(req("POST", { secFetchSite: "same-site" })).toBe(true);
     expect(req("POST", { origin: "https://evil.example" })).toBe(true);
-    expect(req("DELETE", { origin: "https://infra.example.com.evil.example" })).toBe(true);
+    expect(req("DELETE", { origin: "https://certs.example.com.evil.example" })).toBe(true);
     expect(req("POST", { origin: "null" })).toBe(true);
     expect(
       req("POST", { origin: "http://localhost:4000", host: "localhost:3000" })
@@ -92,7 +92,7 @@ describe("isCrossSiteWrite", () => {
 
   it("trusts Sec-Fetch-Site over a matching Origin", () => {
     expect(
-      req("POST", { secFetchSite: "cross-site", origin: "https://infra.example.com" })
+      req("POST", { secFetchSite: "cross-site", origin: "https://certs.example.com" })
     ).toBe(true);
   });
 

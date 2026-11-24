@@ -1,50 +1,49 @@
-# Infra Modeller
+# Cert Planner
 
-An interactive map of IT infrastructure. Components (services, frontends,
-databases, queues, caches, gateways, external SaaS, CI/CD, platforms) are nodes
-in a force-directed graph; the dependencies between them are directed, labelled
-connections.
+A catalogue of data and AI certifications. Browse them on a map, group them
+by vendor or by job role, put together a plan, and find training material for
+each certification.
 
 ## Features
 
-- **Graph view** - d3 force layout, clustered and coloured by component type.
-  Hover or select a node to highlight its neighbours and connection labels.
-- **Connections** - directed `source -> target` links with a kind
-  (`calls`, `reads/writes`, `publishes to`, ...) and an optional protocol.
-  Create and remove them from the detail panel or through the chat.
-- **Repository import** - give a GitHub URL; the server fetches
-  infrastructure-relevant files through the GitHub API and an LLM extracts
-  components and connections. Components that already exist by name are
-  reused, so several repositories merge into one model.
-- **Assistant** - a chatbot that answers questions about the model and edits
-  it: add / update / rename / delete components, connect / disconnect, manage
-  owners, import repositories, search the web, undo the last change.
-- **Owners** - people and teams responsible for a component.
+- **Map** - d3 force layout with one cluster per vendor or per role (switch
+  in the sidebar). Colour shows the other dimension, size shows the level.
+  Solid arrows are prerequisites the vendor requires; dashed arrows are
+  recommended paths.
+- **Filters** - by vendor, role (any role of a certification, not only its
+  primary one), level, and name or exam code. The view is kept in the URL.
+- **Detail** - exam code, level, roles, price, duration, validity, the
+  official page, prerequisites, what it leads to, and training material
+  grouped by kind.
+- **Plan** - add certifications, set a status and a target date. The plan
+  warns about missing or late required prerequisites and adds up remaining
+  exam fees. It lives in the browser's `localStorage`; export and import move
+  it between devices. There are no accounts.
+- **Assistant** - a chatbot that answers questions from the catalogue and can
+  search the web for more training material. It cannot change the catalogue
+  or a plan.
 
 ## Getting started
 
 ```bash
 bun install
-cp .env.example .env.local   # fill in an LLM key at least
+cp .env.example .env.local   # optional for the catalogue; needed for the chat
 bun dev
 ```
 
 Open http://localhost:3000. Without `DATABASE_URL` the dev server uses an
-in-memory database that is seeded with a fictional e-commerce platform and
-reset on restart. Production requires `DATABASE_URL`.
+in-memory database loaded from the seed. Production requires `DATABASE_URL`.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `GOOGLE_GENERATIVE_AI_API_KEY` | one of the two | Gemini for chat and repository extraction (used when set) |
-| `ANTHROPIC_API_KEY` | one of the two | Claude, used when no Google key is set |
-| `AI_PROVIDER` | no | Force `google` or `anthropic` |
-| `GEMINI_MODEL` | no | Model override (default `gemini-2.5-flash`) |
+| `DATABASE_URL` | production | Postgres (Neon) connection string, a database of its own |
 | `APP_PASSWORD` | production | Shared login password (HTTP Basic auth) |
 | `APP_USERNAME` | no | Login user name (default `admin`) |
-| `DATABASE_URL` | production | Postgres (Neon) connection string |
-| `GITHUB_TOKEN` | no | Private repositories, higher GitHub rate limit |
-| `FIRECRAWL_API_KEY` | no | Chatbot web search |
-| `ANTHROPIC_MODEL` | no | Model override (default `claude-sonnet-5-5`) |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | for the chat | Gemini (used when set) |
+| `ANTHROPIC_API_KEY` | for the chat | Claude, used when no Google key is set |
+| `AI_PROVIDER` | no | Force `google` or `anthropic` |
+| `GEMINI_MODEL` / `ANTHROPIC_MODEL` | no | Model override |
+| `FIRECRAWL_API_KEY` | no | Assistant web search |
 
 ## Scripts
 
@@ -56,48 +55,48 @@ bun lint            # eslint
 bun run build       # production build
 ```
 
-## How repository import works
+## The catalogue
 
-1. `parseRepoUrl` accepts only `github.com/<owner>/<repo>` references (URL,
-   SSH form, or `owner/repo`, optionally `/tree/<ref>`). Nothing else is ever
-   fetched.
-2. `fetchRepoSnapshot` reads the repository tree and downloads up to 25 files,
-   ranked: compose files, Terraform / Kubernetes / platform config,
-   Dockerfiles and `.env.example`, package manifests, CI config, root README.
-   Files are capped at 12 kB each and 120 kB in total.
-3. Files that typically hold credentials are never downloaded: `.env*`
-   (except templates), `*.tfvars`, Terraform state, key material, and any
-   path containing `secret` or `credential`.
-4. `extractInfraModel` sends the files to the configured LLM and receives a
-   schema-validated list of components and connections.
-5. `importModel` merges that into the database in one transaction; `undo`
-   reverts the whole import.
+The catalogue is data in the repository: `src/lib/seed/vendors/*.ts`, one
+file per vendor, plus roles in `src/lib/seed/roles.ts` and vendors in
+`src/lib/seed/index.ts`. It is the source of truth. On start-up the app
+creates its tables and makes them match the seed in one transaction: rows are
+upserted by slug and rows the seed no longer contains are deleted.
 
-Selected file contents are sent to the configured LLM provider (Google or
-Anthropic). On Gemini's free tier Google may use submitted content to improve
-its products. Do not import
-repositories whose deployment descriptors you are not allowed to share.
+To add, change or retire a certification, edit the vendor file, run
+`bun run test` (the seed is validated: unique slugs, references, no
+prerequisite cycles, https links) and deploy.
 
-## Layout
+What is in the catalogue:
 
-```
-src/app/api/graph                GET   nodes + links
-src/app/api/components/[id]      GET   component detail
-src/app/api/connections          POST  create connection
-src/app/api/connections/[id]     DELETE
-src/app/api/repos/import         POST  import a GitHub repository
-src/app/api/chat                 POST  assistant (AI SDK tool calling)
-src/proxy.ts                     Basic auth for pages and API
-src/lib/db.ts                    schema + Neon client
-src/lib/queries.ts, mutations.ts data access, single-step undo
-src/lib/repo/                    GitHub fetch, extraction, import orchestration
-src/components/                  graph, detail panel, chat, dialogs
-```
+- Proctored certifications only; no badges, micro-credentials or
+  accreditations.
+- Data engineering, analytics, data science, machine learning, generative
+  AI, data architecture, running data platforms, and data / AI fundamentals.
+  General cloud, security, networking and DevOps certifications are out.
+- Only what could be confirmed on the vendor's own site. `lastVerified` is
+  the date of that check and `examUrl` the page. Retired exams are removed;
+  an exam with an announced end date has status `Retiring`.
 
-## Known limitations
+Prerequisites:
 
-- Authentication is a single shared credential (HTTP Basic auth, enforced in
-  `src/proxy.ts`). There are no per-user accounts, roles or audit trail, and
-  Basic auth has no logout. Serve it over HTTPS only.
-- Only GitHub is supported as a repository host.
-- Undo is single-step.
+- `required` - the vendor states it as a condition.
+- `recommended` - the vendor recommends it, or it is the next lower level of
+  the same track. The second case is an editorial judgment.
+- `altGroup` - required prerequisites with the same number are alternatives;
+  any one of them is enough.
+
+Vendors change prices and retire exams often. Re-check the vendor files
+regularly; entries with status `Retiring` need removal after their date.
+
+## Access
+
+The whole app sits behind one shared HTTP Basic credential (`APP_PASSWORD`),
+and state-changing requests must come from the same origin. Opening it to
+anonymous visitors would expose the chat endpoint, which costs money per
+request; add rate limiting first.
+
+## Deployment
+
+Deploys to Vercel as a standard Next.js app. Set `DATABASE_URL`,
+`APP_PASSWORD` and an LLM key in the project's environment variables.

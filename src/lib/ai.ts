@@ -34,7 +34,7 @@ export function resolveModel(env: Env): { provider: AiProvider; modelId: string 
   return { provider, modelId: override || DEFAULT_MODELS[provider] };
 }
 
-/** The model used for chat and repository extraction. */
+/** The model used by the chat assistant. */
 export function getModel(): LanguageModel {
   const { provider, modelId } = resolveModel(process.env);
   return provider === "google" ? google(modelId) : anthropic(modelId);
