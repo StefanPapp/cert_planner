@@ -1,5 +1,7 @@
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import ws from "ws";
+import { SEED } from "./seed";
+import { applySeed } from "./seed/apply";
 
 neonConfig.webSocketConstructor = ws;
 
@@ -138,7 +140,7 @@ function getDevDb(): Promise<SqlClient> {
       "DATABASE_URL is not set: using an in-memory database. Data is lost when the server restarts."
     );
     g.__certDevDb = import("./db-test")
-      .then((m) => m.createTestDb())
+      .then((m) => m.createTestDb(SEED))
       .catch((err) => {
         g.__certDevDb = undefined;
         throw err;
@@ -154,10 +156,14 @@ export async function getDb(): Promise<SqlClient> {
 
   const client = poolClient(getPool());
   if (!_initPromise) {
-    _initPromise = initSchema(client).catch((err) => {
-      _initPromise = null;
-      throw err;
-    });
+    // Once per server instance: create the tables and bring the catalogue in
+    // line with the seed in the repository.
+    _initPromise = initSchema(client)
+      .then(() => applySeed(client, SEED))
+      .catch((err) => {
+        _initPromise = null;
+        throw err;
+      });
   }
   await _initPromise;
   return client;
